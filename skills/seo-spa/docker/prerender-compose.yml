@@ -1,0 +1,53 @@
+# Prerender Server - Self-hosted SPA Pre-rendering
+# Renders JavaScript-heavy SPA pages and serves static HTML to search engine bots.
+#
+# Usage:
+#   Deploy via xCloud Docker deployment, or manually with:
+#   docker-compose up -d
+#
+# The prerender server listens on port 3000 and accepts requests like:
+#   GET http://localhost:3000/render?url=https://your-site.com/page
+#
+# One instance serves ALL sites on the server. Each site's Nginx config
+# decides whether to route bot traffic to this container.
+
+version: '3.8'
+
+services:
+  prerender:
+    image: cerocool/prerender
+    container_name: prerender-server
+    ports:
+      - "3000:3000"
+    environment:
+      # Enable in-memory caching (no Redis needed for small sites)
+      - MEMORY_CACHE=1
+      # Maximum number of cached pages
+      - CACHE_MAXSIZE=1000
+      # Cache TTL in seconds (86400 = 24 hours)
+      - CACHE_TTL=86400
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+# Notes:
+# - Memory usage: ~200MB idle, ~500MB during rendering
+# - CPU: brief spikes during render, idle otherwise
+# - For sites with >1000 pages or high traffic, consider adding Redis:
+#
+#   redis:
+#     image: redis:alpine
+#     container_name: prerender-redis
+#     restart: always
+#
+#   And change prerender environment to:
+#     - REDIS_URL=redis://redis:6379
+#     - CACHE_MAXSIZE=10000
